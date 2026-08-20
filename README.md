@@ -1,6 +1,6 @@
 # ReconToolkit
 
-ابزار جمع‌آوری اطلاعات (Recon / OSINT) برای تست‌نفوذ قانونی و باگ‌بانتی — ریکان، ساب‌دامین فایندر، IP و DNS، WHOIS، تشخیص تکنولوژی، بررسی هدرهای امنیتی، اسکن پورت و تشخیص Subdomain Takeover، همه در یک ابزار.
+An all-in-one reconnaissance / OSINT tool for authorized penetration testing and bug bounty hunting — subdomain enumeration, IP & DNS lookup, WHOIS, technology detection, security header checks, port scanning, and subdomain takeover detection, all in one place.
 
 [![Website](https://img.shields.io/badge/Website-voidnetwork.ir-1a73e8?style=flat-square)](https://voidnetwork.ir)
 [![GitHub](https://img.shields.io/badge/GitHub-V0IDNETWORK-181717?style=flat-square&logo=github)](https://github.com/V0IDNETWORK)
@@ -13,36 +13,27 @@
 [![Telegram](https://img.shields.io/badge/Telegram-voidxMaster-26A5E4?style=flat-square&logo=telegram)](https://t.me/voidxMaster)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 
-## ⚠️ ملاحظات قانونی و اخلاقی — حتماً بخوانید
+## ⚠️ Legal & Ethical Notice — Please Read
 
-- این ابزار را **فقط** روی دامنه/سیستم‌هایی اجرا کنید که مجوز رسمی و مکتوب برای
-  تست دارید — مثلاً یک هدف داخل Scope یک برنامه‌ی Bug Bounty، یا زیرساخت
-  خودتان.
-- اسکن پورت، brute-force ساب‌دامین، و بررسی takeover حتی وقتی "بی‌خطر" به نظر
-  می‌رسند، ممکن است بر اساس قوانین محلی یا policy میزبان (مثلاً AWS، Cloudflare)
-  خلاف مقررات محسوب شوند. قبل از اجرا، Scope و Rules of Engagement برنامه‌ی
-  بانتی را با دقت بخوانید.
-- این ابزار **هیچ ماژول اکسپلویت، بروت‌فورس رمز عبور، یا حمله‌ی فعال ندارد** و
-  صرفاً اطلاعات عمومیِ در دسترس را جمع‌آوری می‌کند (مشابه Sublist3r، theHarvester،
-  Amass، Nmap در حالت پایه).
-- در حالت پیش‌فرض، ابزار قبل از اجرا از شما تاییدیه‌ی مجوز قانونی می‌گیرد
-  (می‌توانید با `-y` این پرسش را در اسکریپت‌های خودکار رد کنید — اما مسئولیت
-  با شماست).
+- Only run this tool against domains/systems you have **explicit, written authorization** to test — e.g. a target within the Scope of a Bug Bounty program, or your own infrastructure.
+- Port scanning, subdomain brute-forcing, and takeover checks — even though "passive-looking" — may violate local laws or the hosting provider's policy (e.g. AWS, Cloudflare) depending on context. Always read the Scope and Rules of Engagement of the bounty program carefully before running anything.
+- This tool **contains no exploit modules, password brute-forcing, or active attack code**. It only gathers publicly available information (similar in spirit to Sublist3r, theHarvester, Amass, or basic Nmap usage).
+- By default, the tool asks for authorization confirmation before running (you can skip the prompt with `-y` for automated scripts — but the responsibility stays with you).
 
-## قابلیت‌ها
+## Features
 
-| ماژول | توضیح |
+| Module | Description |
 |---|---|
-| `--ip` | Resolve آدرس IP + Reverse DNS |
-| `--dns` | رکوردهای A, AAAA, MX, NS, TXT, CNAME, SOA |
-| `--whois` | اطلاعات WHOIS (Registrar، تاریخ ثبت/انقضا، Name Servers) |
-| `--subdomains` | Certificate Transparency (crt.sh) + DNS Brute-force موازی |
-| `--tech` | تشخیص Server، فریم‌ورک، CMS (وردپرس، جوملا، دروپال، ...) |
-| `--headers` | بررسی هدرهای امنیتی گمشده (HSTS، CSP، X-Frame-Options، ...) |
-| `--ports` | اسکن TCP Connect روی ~۳۰ پورت رایج |
-| `--takeover` | تشخیص امضای سرویس‌های مستعد Subdomain Takeover |
+| `--ip` | Resolve IP address(es) + reverse DNS |
+| `--dns` | A, AAAA, MX, NS, TXT, CNAME, SOA records |
+| `--whois` | WHOIS data (registrar, registration/expiry dates, name servers) |
+| `--subdomains` | Certificate Transparency (crt.sh) + parallel DNS brute-force |
+| `--tech` | Server, framework, and CMS detection (WordPress, Joomla, Drupal, ...) |
+| `--headers` | Missing security headers check (HSTS, CSP, X-Frame-Options, ...) |
+| `--ports` | TCP connect scan across ~30 common ports |
+| `--takeover` | Fingerprint-based subdomain takeover detection |
 
-## نصب
+## Installation
 
 ```bash
 git clone https://github.com/V0IDNETWORK/recon-toolkit.git
@@ -50,100 +41,96 @@ cd recon-toolkit
 pip install -r requirements.txt
 ```
 
-## استفاده
+## Usage
 
-اجرای کامل (همه ماژول‌ها):
+Run everything:
 ```bash
 python3 recon_toolkit.py -d example.com --all
 ```
 
-فقط پیدا کردن ساب‌دامین‌ها (crt.sh + brute-force):
+Subdomains only (crt.sh + brute-force):
 ```bash
 python3 recon_toolkit.py -d example.com --subdomains
 ```
 
-فقط از crt.sh (بدون brute-force، سریع‌تر و passive):
+crt.sh only (no brute-force, faster and fully passive):
 ```bash
 python3 recon_toolkit.py -d example.com --subdomains --no-bruteforce
 ```
 
-استفاده از wordlist سفارشی (مثلاً لیست‌های SecLists):
+Use a custom wordlist (e.g. SecLists):
 ```bash
 python3 recon_toolkit.py -d example.com --subdomains --wordlist my_wordlist.txt
 ```
 
-فقط WHOIS و رکوردهای DNS:
+WHOIS and DNS records only:
 ```bash
 python3 recon_toolkit.py -d example.com --whois --dns
 ```
 
-فقط اسکن پورت:
+Port scan only:
 ```bash
 python3 recon_toolkit.py -d example.com --ports
 ```
 
-فقط تشخیص تکنولوژی و هدرهای امنیتی:
+Technology and security header detection only:
 ```bash
 python3 recon_toolkit.py -d example.com --tech --headers
 ```
 
-بررسی احتمال Subdomain Takeover:
+Check subdomain takeover potential:
 ```bash
 python3 recon_toolkit.py -d example.com --takeover
 ```
 
-ذخیره در دیتابیس SQLite (علاوه بر JSON) برای تاریخچه‌ی اسکن‌ها:
+Save results to SQLite (in addition to JSON) for scan history:
 ```bash
 python3 recon_toolkit.py -d example.com --all --db
 ```
 
-## پارامترهای کامل
+## Full Argument Reference
 
 ```
--d, --domain          دامنه هدف، مثلا example.com  (الزامی)
--o, --output          پوشه خروجی (پیش‌فرض: output)
---all                 اجرای همه ماژول‌ها
---ip                  فقط resolve IP و reverse DNS
---dns                 فقط رکوردهای DNS
---whois               فقط WHOIS
---subdomains          فقط پیدا کردن ساب‌دامین‌ها
---no-bruteforce       غیرفعال کردن brute-force ساب‌دامین (فقط crt.sh)
---wordlist            مسیر فایل wordlist سفارشی برای brute-force
---tech                فقط تشخیص تکنولوژی
---headers             فقط بررسی هدرهای امنیتی
---ports               فقط اسکن پورت
---takeover            فقط بررسی Subdomain Takeover
---threads             تعداد thread (پیش‌فرض: 40)
---timeout             timeout به ثانیه (پیش‌فرض: 5)
---db                  ذخیره در دیتابیس SQLite علاوه بر JSON
--y, --yes             تایید خودکار مجوز قانونی (بدون پرسش تعاملی)
+-d, --domain          Target domain, e.g. example.com  (required)
+-o, --output          Output directory (default: output)
+--all                 Run every module
+--ip                  IP resolution + reverse DNS only
+--dns                 DNS records only
+--whois               WHOIS only
+--subdomains          Subdomain enumeration only
+--no-bruteforce       Disable subdomain brute-force (crt.sh only)
+--wordlist            Path to a custom wordlist for brute-force
+--tech                Technology detection only
+--headers             Security header check only
+--ports               Port scan only
+--takeover            Subdomain takeover check only
+--threads             Number of threads (default: 40)
+--timeout             Timeout in seconds (default: 5)
+--db                  Also save results to a SQLite database
+-y, --yes             Auto-confirm authorization prompt (for automation)
 ```
 
-## خروجی
+## Output
 
-- **JSON**: در پوشه‌ی `output/` با نام `{domain}_{timestamp}.json` ذخیره می‌شود
-  و شامل تمام اطلاعات جمع‌آوری‌شده است.
-- **SQLite** (اختیاری با `--db`): در `output/recon_history.db`، برای نگه‌داشتن
-  تاریخچه‌ی همه‌ی اسکن‌های قبلی روی همه‌ی دامنه‌ها.
+- **JSON**: saved under `output/` as `{domain}_{timestamp}.json`, containing every piece of gathered data.
+- **SQLite** (optional, `--db`): saved to `output/recon_history.db`, keeping a history of all past scans across all domains.
 
-## گسترش با Wordlist بزرگ‌تر
+## Extending With a Bigger Wordlist
 
-برای نتایج بهتر می‌توانید wordlist بزرگ‌تری مثل [SecLists](https://github.com/danielmiessler/SecLists)
-(`Discovery/DNS/subdomains-top1million-5000.txt`) دانلود کرده و با `--wordlist`
-به ابزار بدهید.
+For better subdomain coverage, download a larger wordlist such as [SecLists](https://github.com/danielmiessler/SecLists)
+(`Discovery/DNS/subdomains-top1million-5000.txt`) and pass it with `--wordlist`.
 
-## مشارکت
+## Contributing
 
-Pull Request ها و Issue های شما خوش‌آمد است. لطفاً قبل از ارسال PR بزرگ، ابتدا
-یک Issue برای بحث درباره‌ی تغییر باز کنید.
+Pull requests and issues are welcome. For larger changes, please open an issue first to discuss what you'd like to change.
 
-## لایسنس
+## License
 
-این پروژه تحت لایسنس [MIT](LICENSE) منتشر شده است.
+This project is licensed under the [MIT License](LICENSE).
 
 ---
 
-## 🔗 راه‌های ارتباطی
+## 🔗 Connect
 
 | | |
 |---|---|
