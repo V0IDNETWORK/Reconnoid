@@ -135,27 +135,106 @@ full pipeline, matching the original tool's default behavior.
 }
 ```
 
+## Using as a Library
+
+Reconnoid is a package first, a CLI second - `reconnoid/cli.py` is
+itself built on the same `Scanner` class described here.
+
+```python
+from reconnoid import Scanner
+
+# authorized=True is required (no interactive prompt in library code) -
+# it's your explicit, in-code confirmation that you have permission
+# to scan this target.
+scan = Scanner("example.com", authorized=True)
+
+result = scan.run(["subdomains", "wayback", "tech"])
+print([s["subdomain"] for s in result.subdomains])
+print([t["name"] for t in result.technologies])
+
+scan.save_json()
+scan.save_html()
+scan.close()
+```
+
+`Scanner` also works as a context manager, which closes the
+underlying HTTP connection pool automatically:
+
+```python
+with Scanner("example.com", authorized=True) as scan:
+    result = scan.run(["headers", "waf"])
+```
+
+Per-module convenience methods run just what's needed (plus
+dependencies) and return that module's slice directly - handy for
+one-liners, and results accumulate in `scan.result` across calls:
+
+```python
+scan = Scanner("example.com", authorized=True)
+subs = scan.subdomains()          # -> List[dict]
+tech = scan.technologies()        # -> List[dict]
+headers = scan.headers()          # -> dict
+ports = scan.ports("1-1000")      # -> List[dict], accepts a spec string or a list of ints
+scan.result.to_dict()             # everything gathered so far, as one dict
+```
+
+For a one-shot call without holding onto a `Scanner` instance, use
+the module-level `scan()` function:
+
+```python
+from reconnoid import scan
+
+result = scan("example.com", ["ip", "dns"], authorized=True)
+```
+
+Every keyword `Config` accepts (`timeout`, `threads`, `rate_limit`,
+`user_agent`, `wordlist_path`, `ports`, `recursive_subdomains`, ...)
+can be passed to `Scanner(...)` or `scan(...)` directly. Typed result
+dataclasses (`ScanResult`, `Finding`, `SubdomainRecord`, `URLRecord`,
+`PortResult`, `TakeoverCandidate`, `TechFingerprint`) and the
+library's exceptions (`ReconnoidError`, `InvalidDomainError`,
+`AuthorizationRequiredError`) are all importable from `reconnoid`
+directly. The package ships a `py.typed` marker, so type checkers
+(mypy, pyright) pick up its inline type hints.
+
+Individual modules under `reconnoid/modules/` remain independently
+importable too, for cases where even `Scanner` is more than you need:
+
+```python
+from reconnoid.modules import wayback
+from reconnoid.utils.http import build_session
+
+session = build_session(user_agent="my-tool/1.0")
+result = wayback.run("example.com", session, timeout=10,
+                      include_subdomains=True, logger=my_logger)
+```
+
 ## Module Descriptions
 
 Each module in `reconnoid/modules/` is independently importable and
 callable - `from reconnoid.modules import wayback; wayback.run(...)`
 works without needing the CLI or the rest of the pipeline. The
-`core/engine.py` orchestrator only adds dependency resolution (e.g.
-requesting `--urls` alone still pulls in `wayback`, `robots`,
-`sitemap`, `js`, `subdomains`, and `certificates` as inputs) and
-per-module failure isolation.
+`core/engine.py` orchestrator (which `Scanner` wraps) only adds
+dependency resolution (e.g. requesting `--urls` alone still pulls in
+`wayback`, `robots`, `sitemap`, `js`, `subdomains`, and `certificates`
+as inputs) and per-module failure isolation.
 
 ## Architecture
 
 ```
 reconnoid/
 ├── reconnoid/
-│   ├── cli.py              # argument parsing, orchestration entry point
+│   ├── __init__.py          # public API: Scanner, scan(), models, exceptions
+│   ├── scanner.py            # Scanner - the library's high-level entry point
+│   ├── exceptions.py         # ReconnoidError, InvalidDomainError, AuthorizationRequiredError
+│   ├── _version.py           # single source of truth for __version__
+│   ├── py.typed              # PEP 561 marker (this package ships inline type hints)
+│   ├── cli.py                # argument parsing; thin wrapper around Scanner
 │   ├── core/
-│   │   ├── engine.py        # module orchestration, dependency resolution, failure isolation
-│   │   ├── config.py        # all tunables in one place (timeouts, threads, ports, ...)
-│   │   ├── models.py        # typed result dataclasses (Finding, ScanResult, ...)
-│   │   └── logger.py        # structured logging setup
+│   │   ├── engine.py         # module orchestration, dependency resolution, failure isolation
+│   │   ├── config.py         # all tunables in one place (timeouts, threads, ports, ...)
+│   │   ├── models.py         # typed result dataclasses (Finding, ScanResult, ...)
+│   │   └── logger.py         # structured logging setup
 │   ├── modules/              # one file per capability, each independently usable
 │   ├── storage/
 │   │   ├── json_store.py     # JSON save/load + scan diffing
@@ -168,7 +247,7 @@ reconnoid/
 │       └── parsing.py        # URL normalization/dedup, classification, secret patterns
 ├── wordlists/subdomains.txt
 ├── tests/
-├── recon_toolkit.py          # backward-compatible entry point
+├── recon_toolkit.py          # backward-compatible CLI entry point
 ├── requirements.txt
 ├── pyproject.toml
 └── LICENSE
@@ -231,6 +310,10 @@ runs the same test files with a small stdlib-only runner.
 
 ## Known Limitations
 
+- `Scanner`'s `authorized=True` gate is a code-level assertion, not an
+  enforcement mechanism - it exists so a library caller has to
+  consciously opt in, matching the CLI's interactive prompt, but
+  Reconnoid has no way to verify actual authorization for a target.
 - `whois` and `dns` (record enumeration) require the optional
   `python-whois` / `dnspython` packages; without them those two
   modules report `"available": false` and every other module is

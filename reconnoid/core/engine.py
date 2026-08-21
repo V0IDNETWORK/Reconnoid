@@ -16,6 +16,7 @@ from typing import Iterable, List, Set
 
 from .config import Config
 from .models import ScanResult, now_iso
+from .._version import __version__ as _reconnoid_version
 from ..modules import (
     api_discovery, certificates, dns as dns_module, endpoints, headers,
     http as http_module, ip as ip_module, javascript, ports, subdomains,
@@ -90,7 +91,7 @@ class Engine:
         self.logger.info(f"Running modules: {', '.join(order)}")
 
         self.result.target = {"domain": domain}
-        self.result.scan_metadata = {"scan_time": now_iso(), "version": "2.0.0",
+        self.result.scan_metadata = {"scan_time": now_iso(), "version": _reconnoid_version,
                                        "modules_run": order}
 
         cert_hostnames: List[str] = []

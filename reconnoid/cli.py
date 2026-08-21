@@ -6,13 +6,11 @@ import signal
 import sys
 from pathlib import Path
 
-from .core.config import Config, DEFAULT_PORTS, DEFAULT_THREADS, DEFAULT_TIMEOUT, DEFAULT_USER_AGENT
-from .core.engine import ALL_MODULES, Engine
+from .core.config import DEFAULT_PORTS, DEFAULT_THREADS, DEFAULT_TIMEOUT, DEFAULT_USER_AGENT
+from .core.engine import ALL_MODULES
 from .core.logger import setup_logging
-from .storage.json_store import diff_scans, load_json, save_json
-from .storage.sqlite_store import save_to_db
-from .reporting.html_report import save_html
-from .utils.networking import is_valid_domain, normalize_domain
+from .exceptions import AuthorizationRequiredError, InvalidDomainError
+from .scanner import Scanner
 from .modules.ports import parse_port_spec
 
 
@@ -110,11 +108,6 @@ def main(argv=None) -> int:
 
     logger = setup_logging(verbose=args.verbose, quiet=args.quiet, debug=args.debug)
 
-    domain = normalize_domain(args.domain)
-    if not is_valid_domain(domain):
-        logger.error(f"'{args.domain}' does not look like a valid domain")
-        return 1
-
     if not confirm_authorization(args.yes):
         logger.error("Authorization not confirmed. Only run this tool against authorized targets.")
         return 1
@@ -129,54 +122,55 @@ def main(argv=None) -> int:
     else:
         ports = DEFAULT_PORTS
 
-    config = Config(
-        domain=domain,
-        output_dir=Path(args.output),
-        timeout=args.timeout,
-        threads=args.threads,
-        user_agent=args.user_agent,
-        rate_limit=args.rate_limit,
-        verbose=args.verbose,
-        quiet=args.quiet,
-        debug=args.debug,
-        wordlist_path=args.wordlist,
-        bruteforce_subdomains=not args.no_bruteforce,
-        ports=ports,
-        include_subdomains_in_wayback=not args.no_wayback_subdomains,
-        recursive_subdomains=args.recursive,
-    )
-
-    engine = Engine(config, logger)
+    try:
+        scanner = Scanner(
+            args.domain,
+            authorized=True,  # already confirmed interactively above
+            output_dir=Path(args.output),
+            timeout=args.timeout,
+            threads=args.threads,
+            user_agent=args.user_agent,
+            rate_limit=args.rate_limit,
+            verbose=args.verbose,
+            quiet=args.quiet,
+            debug=args.debug,
+            wordlist_path=args.wordlist,
+            bruteforce_subdomains=not args.no_bruteforce,
+            ports=ports,
+            include_subdomains_in_wayback=not args.no_wayback_subdomains,
+            recursive_subdomains=args.recursive,
+            logger=logger,
+        )
+    except (InvalidDomainError, AuthorizationRequiredError) as e:
+        logger.error(str(e))
+        return 1
 
     def handle_sigint(signum, frame):
-        engine.request_shutdown()
+        scanner.stop()
 
     signal.signal(signal.SIGINT, handle_sigint)
 
     modules = selected_modules(args)
-    result = engine.run(modules)
-
+    result = scanner.run(modules)
     result_dict = result.to_dict()
 
-    json_path = save_json(result_dict, config.output_dir, domain)
+    json_path = scanner.save_json()
     logger.info(f"JSON report saved to {json_path}")
 
     if args.db:
-        db_path = config.output_dir / "recon_history.db"
-        save_to_db(result_dict, db_path)
+        db_path = scanner.save_db()
         logger.info(f"Results saved to SQLite database: {db_path}")
 
     if args.html:
-        html_path = save_html(result_dict, config.output_dir, domain)
+        html_path = scanner.save_html()
         logger.info(f"HTML report saved to {html_path}")
 
     if args.diff:
         try:
-            previous = load_json(args.diff)
+            diff = scanner.diff(args.diff)
         except (OSError, ValueError) as e:
             logger.error(f"Could not load previous scan for --diff: {e}")
         else:
-            diff = diff_scans(previous, result_dict)
             print("\n--- Diff vs previous scan ---")
             print(f"New subdomains: {diff['subdomains']['new']}")
             print(f"Removed subdomains: {diff['subdomains']['removed']}")
@@ -188,6 +182,7 @@ def main(argv=None) -> int:
                 print(f"Header changes: {diff['header_changes']}")
 
     print_summary(result_dict, logger)
+    scanner.close()
     return 0
 
 

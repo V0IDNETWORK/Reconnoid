@@ -4,14 +4,28 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "reconnoid"
-version = "2.0.0"
+dynamic = ["version"]
 description = "Modular reconnaissance and OSINT toolkit for authorized security testing"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 authors = [{ name = "V0IDNETWORK", email = "ilianothingg@gmail.com" }]
 keywords = ["security", "recon", "osint", "pentest", "bug-bounty", "subdomain-enumeration"]
-urls = { Homepage = "https://voidnetwork.ir", Repository = "https://github.com/V0IDNETWORK/reconnoid" }
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Information Technology",
+    "Topic :: Security",
+    "Topic :: Internet",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: OS Independent",
+    "Typing :: Typed",
+]
 dependencies = [
     "requests>=2.31",
     "dnspython>=2.4",
@@ -19,14 +33,25 @@ dependencies = [
     "urllib3>=2.0",
 ]
 
+[project.urls]
+Homepage = "https://voidnetwork.ir"
+Repository = "https://github.com/V0IDNETWORK/reconnoid"
+Issues = "https://github.com/V0IDNETWORK/reconnoid/issues"
+
 [project.optional-dependencies]
 dev = ["pytest>=7.4", "pytest-cov>=4.1"]
 
 [project.scripts]
 reconnoid = "reconnoid.cli:main"
 
+[tool.setuptools.dynamic]
+version = { attr = "reconnoid._version.__version__" }
+
 [tool.setuptools.packages.find]
 include = ["reconnoid*"]
+
+[tool.setuptools.package-data]
+reconnoid = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
