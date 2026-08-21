@@ -1,136 +1,259 @@
-# ReconToolkit
+# Reconnoid
 
-An all-in-one reconnaissance / OSINT tool for authorized penetration testing and bug bounty hunting — subdomain enumeration, IP & DNS lookup, WHOIS, technology detection, security header checks, port scanning, and subdomain takeover detection, all in one place.
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
+[![Made by V0IDNETWORK](https://img.shields.io/badge/made%20by-V0IDNETWORK-black.svg)](https://github.com/V0IDNETWORK)
 
-[![Website](https://img.shields.io/badge/Website-voidnetwork.ir-1a73e8?style=flat-square)](https://voidnetwork.ir)
-[![GitHub](https://img.shields.io/badge/GitHub-V0IDNETWORK-181717?style=flat-square&logo=github)](https://github.com/V0IDNETWORK)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-ilianothing-0A66C2?style=flat-square&logo=linkedin)](https://linkedin.com/in/ilianothing)
-[![PyPI](https://img.shields.io/badge/PyPI-ilianothing-3775A9?style=flat-square&logo=pypi)](https://pypi.org/user/ilianothing/)
-[![TryHackMe](https://img.shields.io/badge/TryHackMe-ilianothingg-212C42?style=flat-square)](https://tryhackme.com/p/ilianothingg)
-[![Medium](https://img.shields.io/badge/Medium-%40ilianothingg-000000?style=flat-square&logo=medium)](https://medium.com/@ilianothingg)
-[![YouTube](https://img.shields.io/badge/YouTube-locailife-FF0000?style=flat-square&logo=youtube)](https://youtube.com/@locailife)
-[![Instagram](https://img.shields.io/badge/Instagram-ilianothing-E4405F?style=flat-square&logo=instagram)](https://instagram.com/ilianothing)
-[![Telegram](https://img.shields.io/badge/Telegram-voidxMaster-26A5E4?style=flat-square&logo=telegram)](https://t.me/voidxMaster)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
+A modular reconnaissance and OSINT toolkit for **authorized** penetration
+testing, bug bounty programs, CTFs, and security research.
 
-## ⚠️ Legal & Ethical Notice — Please Read
+Reconnoid enumerates and reports on a target's public attack surface -
+DNS, certificates, subdomains, HTTP behavior, technologies, historical
+and current URLs, JavaScript references, open ports, and common
+misconfiguration signals. It does not exploit, bypass, or attack
+anything it finds; see [Legal / Ethical Notice](#legal--ethical-notice).
 
-- Only run this tool against domains/systems you have **explicit, written authorization** to test — e.g. a target within the Scope of a Bug Bounty program, or your own infrastructure.
-- Port scanning, subdomain brute-forcing, and takeover checks — even though "passive-looking" — may violate local laws or the hosting provider's policy (e.g. AWS, Cloudflare) depending on context. Always read the Scope and Rules of Engagement of the bounty program carefully before running anything.
-- This tool **contains no exploit modules, password brute-forcing, or active attack code**. It only gathers publicly available information (similar in spirit to Sublist3r, theHarvester, Amass, or basic Nmap usage).
-- By default, the tool asks for authorization confirmation before running (you can skip the prompt with `-y` for automated scripts — but the responsibility stays with you).
+## Feature Overview
 
-## Features
-
-| Module | Description |
+| Area | What it does |
 |---|---|
-| `--ip` | Resolve IP address(es) + reverse DNS |
-| `--dns` | A, AAAA, MX, NS, TXT, CNAME, SOA records |
-| `--whois` | WHOIS data (registrar, registration/expiry dates, name servers) |
-| `--subdomains` | Certificate Transparency (crt.sh) + parallel DNS brute-force |
-| `--tech` | Server, framework, and CMS detection (WordPress, Joomla, Drupal, ...) |
-| `--headers` | Missing security headers check (HSTS, CSP, X-Frame-Options, ...) |
-| `--ports` | TCP connect scan across ~30 common ports |
-| `--takeover` | Fingerprint-based subdomain takeover detection |
+| IP & DNS | Multi-address IPv4/IPv6 resolution, reverse DNS, full record-type enumeration (A/AAAA/CNAME/MX/NS/TXT/SOA/CAA/SRV), SPF/DMARC/DKIM-selector checks, wildcard DNS detection |
+| WHOIS | Registrar, dates, nameservers (best-effort, non-fatal if unavailable) |
+| Certificates | Certificate Transparency (crt.sh) hostnames, issuers, wildcard certs, validity windows |
+| Subdomains | crt.sh + configurable-wordlist brute force, CNAME discovery, wildcard-DNS-aware filtering so randomly-generated names aren't reported as real |
+| HTTP recon | Status, redirect chains, headers, cookies, TLS certificate info, HTTP→HTTPS / HTTPS→HTTP behavior |
+| Technologies | Multi-signal fingerprinting (headers, cookies, HTML, meta tags) with high/medium/low confidence - never reports a guess as confirmed |
+| Security headers | Presence/absence/weak-configuration check for the 9 common security headers |
+| WAF/CDN | Passive detection (Cloudflare, Akamai, Fastly, CloudFront, Imperva, Sucuri, F5 ASM) from ordinary response headers/cookies only |
+| Ports | TCP connect scan, IPv4 + IPv6, custom port lists/ranges, safe passive banner reads on a handful of text protocols |
+| Subdomain takeover | Structured, evidence-based fingerprinting against 15 known dangling-CNAME providers, always labeled "potential" with a confidence level |
+| Wayback / historical URLs | Internet Archive CDX API, deduplicated, categorized by interesting extension/path pattern - enumeration only, nothing is downloaded |
+| robots.txt / sitemap.xml | Parsed for disallow/allow paths and nested sitemap URLs |
+| URL aggregation | Merges wayback + certificates + subdomains + robots + sitemap + JavaScript references into one deduplicated, in-scope URL database |
+| JavaScript recon | Discovers `<script src>` files, extracts endpoint/websocket/cloud-storage references, flags secret-*shaped* strings as "potential" only |
+| Interesting endpoints | Passively classifies discovered URLs (Admin, Auth, API, Debug, Backup, Config, Upload, Download, Dev, Monitoring, Docs, GraphQL, WebSocket) |
+| API discovery | Probes common Swagger/OpenAPI/GraphQL paths and cross-references discovered URLs |
+| Output | Structured JSON, normalized SQLite (with scan history), self-contained HTML report, scan-to-scan `--diff` |
 
 ## Installation
 
 ```bash
-git clone https://github.com/V0IDNETWORK/recon-toolkit.git
-cd recon-toolkit
+git clone https://github.com/V0IDNETWORK/reconnoid.git
+cd reconnoid
 pip install -r requirements.txt
+pip install -e .          # installs the `reconnoid` console command
 ```
+
+Requires Python 3.9+. `dnspython` and `python-whois` are used by the
+`dns` and `whois` modules respectively - if either isn't installed,
+that module logs a warning and the scan continues without it (every
+other module is unaffected).
 
 ## Usage
 
-Run everything:
 ```bash
-python3 recon_toolkit.py -d example.com --all
+# Full pipeline
+reconnoid -d example.com --all
+
+# A specific combination of modules
+reconnoid -d example.com --subdomains --wayback --js --tech
+
+# Equivalent, still supported for compatibility with the original CLI
+python recon_toolkit.py -d example.com --subdomains --wayback --js --tech
+
+# Port scan with a custom range, JSON + HTML + SQLite output
+reconnoid -d example.com --ports 1-1000 --html --db
+
+# Compare against a previous scan
+reconnoid -d example.com --all -o output
+reconnoid -d example.com --all --diff output/example.com_1234567890.json
 ```
 
-Subdomains only (crt.sh + brute-force):
+Every run starts with an authorization confirmation prompt (`-y`/`--yes`
+to skip it non-interactively, e.g. in CI against a target you've
+already confirmed is in scope).
+
+### CLI Reference
+
+```
+-d, --domain DOMAIN        Target domain (required)
+-o, --output DIR           Output directory (default: output)
+
+--all                      Run every module
+--ip / --dns / --whois     Individual info-gathering modules
+--certificates             Certificate transparency intelligence
+--subdomains                Subdomain enumeration
+  --no-bruteforce            crt.sh only, skip wordlist brute force
+  --wordlist PATH            Custom subdomain wordlist
+  --recursive                Attempt recursive subdomain discovery
+--http                     HTTP/HTTPS reconnaissance
+--tech                     Technology fingerprinting
+--headers                  Security header analysis
+--waf                      Passive WAF/CDN detection
+--ports [SPEC]              TCP connect scan; SPEC like "80,443" or "1-1000"
+--takeover                 Subdomain takeover fingerprinting
+--wayback                   Wayback Machine historical URLs
+  --no-wayback-subdomains    Restrict to the apex domain only
+--robots / --sitemap       robots.txt / sitemap.xml discovery
+--js                       JavaScript discovery + passive analysis
+--urls                     Aggregate URLs from every available source
+--endpoints                 Classify interesting endpoints
+--api                      Swagger/OpenAPI/GraphQL discovery
+
+--threads N                 Concurrent worker threads (default 40)
+--timeout N                  Per-request timeout in seconds (default 8)
+--rate-limit N               Max outbound requests/sec (default: unlimited)
+--user-agent STRING          Custom User-Agent
+
+--html                     Also write an HTML report
+--db                       Also write to SQLite (output/recon_history.db)
+--diff FILE                 Compare this scan to a previous JSON result
+
+--verbose / --quiet / --debug   Logging verbosity
+-y, --yes                   Auto-confirm the authorization prompt
+```
+
+Running with no module flags at all (and without `--all`) runs the
+full pipeline, matching the original tool's default behavior.
+
+### Output Example
+
+```json
+{
+  "target": { "domain": "example.com" },
+  "scan_metadata": { "scan_time": "...", "version": "2.0.0", "modules_run": ["ip", "dns", "..."] },
+  "ip": { "ipv4": ["93.184.216.34"], "ipv6": [], "addresses": ["93.184.216.34"] },
+  "subdomains": [
+    { "subdomain": "www.example.com", "ip_addresses": ["93.184.216.34"],
+      "cname": null, "sources": ["certificates"], "wildcard_match": false }
+  ],
+  "findings": [
+    { "type": "missing_security_headers", "severity": "info", "confidence": "high",
+      "description": "7 recommended security header(s) not present: ...",
+      "source": "headers", "timestamp": "..." }
+  ]
+}
+```
+
+## Module Descriptions
+
+Each module in `reconnoid/modules/` is independently importable and
+callable - `from reconnoid.modules import wayback; wayback.run(...)`
+works without needing the CLI or the rest of the pipeline. The
+`core/engine.py` orchestrator only adds dependency resolution (e.g.
+requesting `--urls` alone still pulls in `wayback`, `robots`,
+`sitemap`, `js`, `subdomains`, and `certificates` as inputs) and
+per-module failure isolation.
+
+## Architecture
+
+```
+reconnoid/
+├── reconnoid/
+│   ├── cli.py              # argument parsing, orchestration entry point
+│   ├── core/
+│   │   ├── engine.py        # module orchestration, dependency resolution, failure isolation
+│   │   ├── config.py        # all tunables in one place (timeouts, threads, ports, ...)
+│   │   ├── models.py        # typed result dataclasses (Finding, ScanResult, ...)
+│   │   └── logger.py        # structured logging setup
+│   ├── modules/              # one file per capability, each independently usable
+│   ├── storage/
+│   │   ├── json_store.py     # JSON save/load + scan diffing
+│   │   └── sqlite_store.py   # normalized SQLite schema + scan history
+│   ├── reporting/
+│   │   └── html_report.py    # self-contained HTML report generator
+│   └── utils/
+│       ├── networking.py     # domain normalization, resolution, wildcard DNS
+│       ├── http.py           # pooled session, retries, rate limiting
+│       └── parsing.py        # URL normalization/dedup, classification, secret patterns
+├── wordlists/subdomains.txt
+├── tests/
+├── recon_toolkit.py          # backward-compatible entry point
+├── requirements.txt
+├── pyproject.toml
+└── LICENSE
+```
+
+**Reliability design:** every module call in `engine.py` goes through
+`Engine._safe_run()`, which catches exceptions, logs them, and records
+them in `result["errors"]` instead of aborting the scan - one module
+failing (a dead crt.sh endpoint, a DNS timeout, an unreachable host)
+never stops the rest of the pipeline. `Ctrl+C` triggers a graceful
+shutdown that finishes the current module and stops before starting
+the next one, rather than leaving partial in-flight state.
+
+## Legal / Ethical Notice
+
+Reconnoid is a reconnaissance and information-gathering tool only. It
+is intended solely for:
+
+- systems you own,
+- explicitly authorized penetration tests,
+- bug bounty targets within their defined scope,
+- CTF/lab environments,
+- security research where scanning is permitted.
+
+It does **not** include, and will not be extended with, exploit
+modules, credential/password attacks, authentication bypass, WAF
+bypass, destructive testing, persistence mechanisms, malware, or
+stealth/evasion techniques. Anything it flags as a "potential" secret,
+takeover, or vulnerability is exactly that - a pattern match requiring
+human verification, never a confirmed finding or exploited credential.
+Running this tool against systems you do not have explicit permission
+to test may be illegal in your jurisdiction.
+
+## Development
+
 ```bash
-python3 recon_toolkit.py -d example.com --subdomains
+pip install -e ".[dev]"
 ```
 
-crt.sh only (no brute-force, faster and fully passive):
+Modules take explicit parameters (a `requests.Session`, timeout,
+logger, etc.) rather than reaching into global state, so they're easy
+to call directly or swap in tests.
+
+## Testing
+
 ```bash
-python3 recon_toolkit.py -d example.com --subdomains --no-bruteforce
+pytest
 ```
 
-Use a custom wordlist (e.g. SecLists):
-```bash
-python3 recon_toolkit.py -d example.com --subdomains --wordlist my_wordlist.txt
-```
+All external services (crt.sh, the Wayback Machine, target HTTP
+servers, DNS resolution) are mocked in the test suite - no real
+network requests are made during `pytest`. Coverage includes domain
+normalization, URL normalization/dedup, technology-fingerprint
+confidence scoring, security-header assessment, Wayback CDX parsing,
+takeover fingerprint matching (including negative/no-false-positive
+cases), JSON serialization, scan diffing, and SQLite storage.
 
-WHOIS and DNS records only:
-```bash
-python3 recon_toolkit.py -d example.com --whois --dns
-```
+If `pytest` isn't available in your environment, `python run_tests.py`
+runs the same test files with a small stdlib-only runner.
 
-Port scan only:
-```bash
-python3 recon_toolkit.py -d example.com --ports
-```
+## Known Limitations
 
-Technology and security header detection only:
-```bash
-python3 recon_toolkit.py -d example.com --tech --headers
-```
+- `whois` and `dns` (record enumeration) require the optional
+  `python-whois` / `dnspython` packages; without them those two
+  modules report `"available": false` and every other module is
+  unaffected.
+- Recursive subdomain discovery (`--recursive`) is a config flag but
+  the current implementation does one enumeration pass per run rather
+  than automatically re-enumerating under newly-discovered
+  subdomains - re-run Reconnoid against a discovered subdomain
+  directly for deeper coverage.
+- Common Crawl is not yet wired in as a URL source (Wayback Machine,
+  crt.sh, robots.txt, sitemap.xml, subdomains, and JavaScript
+  references are).
+- Banner grabbing during port scans is limited to a small set of
+  protocols that offer a banner unprompted (FTP, SSH, SMTP, POP3,
+  IMAP) - it never sends protocol-specific probes.
+- The tool queries live third-party services (crt.sh, web.archive.org,
+  the target itself); results depend on those services' availability
+  and rate limits, which is why every network-touching module treats
+  a failure as non-fatal rather than aborting the scan.
 
-Check subdomain takeover potential:
-```bash
-python3 recon_toolkit.py -d example.com --takeover
-```
+## Author
 
-Save results to SQLite (in addition to JSON) for scan history:
-```bash
-python3 recon_toolkit.py -d example.com --all --db
-```
-
-## Full Argument Reference
-
-```
--d, --domain          Target domain, e.g. example.com  (required)
--o, --output          Output directory (default: output)
---all                 Run every module
---ip                  IP resolution + reverse DNS only
---dns                 DNS records only
---whois               WHOIS only
---subdomains          Subdomain enumeration only
---no-bruteforce       Disable subdomain brute-force (crt.sh only)
---wordlist            Path to a custom wordlist for brute-force
---tech                Technology detection only
---headers             Security header check only
---ports               Port scan only
---takeover            Subdomain takeover check only
---threads             Number of threads (default: 40)
---timeout             Timeout in seconds (default: 5)
---db                  Also save results to a SQLite database
--y, --yes             Auto-confirm authorization prompt (for automation)
-```
-
-## Output
-
-- **JSON**: saved under `output/` as `{domain}_{timestamp}.json`, containing every piece of gathered data.
-- **SQLite** (optional, `--db`): saved to `output/recon_history.db`, keeping a history of all past scans across all domains.
-
-## Extending With a Bigger Wordlist
-
-For better subdomain coverage, download a larger wordlist such as [SecLists](https://github.com/danielmiessler/SecLists)
-(`Discovery/DNS/subdomains-top1million-5000.txt`) and pass it with `--wordlist`.
-
-## Contributing
-
-Pull requests and issues are welcome. For larger changes, please open an issue first to discuss what you'd like to change.
-
-## License
-
-This project is licensed under the [MIT License](LICENSE).
-
----
-
-## 🔗 Connect
+Built and maintained by **V0IDNETWORK**.
 
 | | |
 |---|---|
@@ -144,5 +267,11 @@ This project is licensed under the [MIT License](LICENSE).
 | 📸 Instagram | [instagram.com/ilianothing](https://instagram.com/ilianothing) |
 | 💬 Telegram | [t.me/voidxMaster](https://t.me/voidxMaster) |
 | 🖼 Gravatar | [gravatar.com/profound851a01b866](https://gravatar.com/profound851a01b866) |
-| 💼 Myket | [myket.ir/developer/dev-97436](https://myket.ir/developer/dev-97436) |
+| 📱 Myket | [myket.ir/developer/dev-97436](https://myket.ir/developer/dev-97436) |
 | 📧 Email | [ilianothingg@gmail.com](mailto:ilianothingg@gmail.com) |
+
+If you find Reconnoid useful, a ⭐ on the repo is always appreciated.
+
+## License
+
+MIT - see [LICENSE](LICENSE).
